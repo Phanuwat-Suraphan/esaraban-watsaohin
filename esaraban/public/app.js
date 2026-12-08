@@ -658,7 +658,45 @@
    * แก้ที่นี่ที่เดียวแทนการไล่เติม for/id ใส่ฟอร์มกว่าร้อยจุด เพราะนอกจากจะพลาดง่ายแล้ว ฟอร์มที่เพิ่ม
    * เข้ามาใหม่วันหลังก็จะลืมอีก — วิธีนี้ครอบคลุมของที่มีอยู่และของใหม่ไปพร้อมกัน
    */
-  (function linkLabelsToFields() {
+/**
+   * บนมือถือ ลิงก์เปิดไฟล์ต้องเปิดในหน้าต่างเดิม ไม่ใช่แท็บใหม่
+   *
+   * อาการที่โรงเรียนเจอ: กด "เปิดแท็บใหม่" ที่หน้าเอกสารแล้วเด้งออกไปหน้าเข้าสู่ระบบ หรือกดแล้ว
+   * ไม่มีอะไรเกิดขึ้นเลย ส่วน "ดูตัวอย่าง" ใช้ได้ปกติ
+   *
+   * สาเหตุ: ระบบนี้ติดตั้งลงหน้าจอโฮมได้และประกาศ display: standalone (ดู routes/manifest.js)
+   * เมื่อเปิดจากไอคอนบนหน้าจอโฮม ลิงก์ที่มี target="_blank" จะกระโดดออกไปเบราว์เซอร์นอกแอป
+   * ซึ่งบน iOS เก็บคุกกี้คนละที่กับตัวแอปที่ติดตั้งไว้ แท็บใหม่จึงไม่มีเซสชัน แล้ว /files/:id
+   * ซึ่งเป็น requirePage ก็ redirect ไปหน้าเข้าสู่ระบบ = "เด้งออก" ส่วนเบราว์เซอร์ในแอปอย่างของ LINE
+   * มักกลืนการเปิดแท็บใหม่ไปเฉยๆ = "กดแล้วไม่มีอะไรเกิดขึ้น"
+   *
+   * ส่วน "ดูตัวอย่าง" ไม่เจอปัญหาเพราะเป็นรูปที่โหลดอยู่ในหน้าเดิมซึ่งล็อกอินอยู่แล้ว
+   *
+   * แก้ที่การคลิกจุดเดียว ครอบคลุมทุกปุ่มที่พาไปเปิดไฟล์/พิมพ์ทั้งระบบ รวมถึงปุ่มที่เพิ่มเข้ามาทีหลัง
+   * และยังเปิดแท็บใหม่ตามเดิมบนคอมพิวเตอร์ ซึ่งการเทียบเอกสารกับไฟล์คู่กันมีประโยชน์จริง
+   */
+  (function openFilesInSameTabOnMobile() {
+    const mobileLike = () => {
+      try {
+        return window.matchMedia('(display-mode: standalone)').matches
+          || window.navigator.standalone === true
+          || window.matchMedia('(pointer: coarse)').matches;
+      } catch (e) { return false; }
+    };
+    if (!mobileLike()) return;
+    // ดักตอน capture เพื่อให้ถอด target ทันก่อนเบราว์เซอร์จะเปิดแท็บ แล้วปล่อยให้เดินทางต่อตามปกติ
+    document.addEventListener('click', function (e) {
+      const a = e.target && e.target.closest && e.target.closest('a[target="_blank"]');
+      if (!a) return;
+      let url;
+      try { url = new URL(a.getAttribute('href'), window.location.href); } catch (err) { return; }
+      // ลิงก์ออกนอกระบบ (เช่นคู่มือ หรือหน้าจัดการบัญชีไลน์) ต้องเปิดนอกแอปตามเดิม
+      if (url.origin !== window.location.origin) return;
+      a.removeAttribute('target');
+    }, true);
+  })();
+
+    (function linkLabelsToFields() {
     let seq = 0;
     document.querySelectorAll('label:not([for])').forEach(function (label) {
       // label ที่ครอบ input ไว้ในตัวเองอยู่แล้ว (เช่น ช่องติ๊ก) ผูกกันโดยปริยาย ไม่ต้องทำอะไร
